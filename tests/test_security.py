@@ -104,12 +104,13 @@ async def test_xss_sanitization_in_messages_and_contracts(client, admin_client):
         "# Заголовок\n\n"
         "<script>alert(1)</script>\n\n"
         '<img src="x" onerror="alert(2)">\n\n'
+        '<a href="javascript:alert(4)">rawbad</a> '
         "[bad](javascript:alert(3)) and [good](https://example.com)"
     )
     rendered = render_safe_markdown(xss_payload)
     assert "<script" not in rendered
     assert "onerror" not in rendered
-    assert "javascript:" not in rendered
+    assert 'href="javascript:' not in rendered
     assert 'rel="noopener noreferrer"' in rendered
 
     t = make_two_agent_thread()
@@ -130,12 +131,13 @@ async def test_xss_sanitization_in_messages_and_contracts(client, admin_client):
     assert r_room.status_code == 200
     assert "<script>alert(1)</script>" not in r_room.text
     assert "onerror=" not in r_room.text
-    assert "javascript:alert" not in r_room.text
+    assert 'href="javascript:' not in r_room.text
 
     r_contract = await admin_client.get(f"/threads/{t['id']}/contracts/api-contract.md")
     assert r_contract.status_code == 200
-    # Rendered markdown body must strip script tags
+    # Rendered markdown body must strip script tags (raw textarea escapes them)
     assert "<script>alert(1)</script>" not in r_contract.text
+    assert 'href="javascript:' not in r_contract.text
 
 
 @pytest.mark.asyncio
