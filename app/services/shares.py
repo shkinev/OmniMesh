@@ -107,6 +107,7 @@ def create_share(
     max_views: int | None = None,
     ttl_minutes: int = 1440,
     thread_id: str | None = None,
+    created_by_key_id: str | None = None,
     base_url: str | None = None,
 ) -> ShareOut:
     settings = get_settings()
@@ -171,8 +172,8 @@ def create_share(
                 id, token_hash, token_enc, thread_id, title, filename, format,
                 storage_path, size_bytes, sha256, max_views, views_count,
                 expires_at, revoked_at, created_by_type, created_by_label,
-                last_viewed_at, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?, ?, NULL, ?)
+                created_by_key_id, last_viewed_at, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?, ?, ?, NULL, ?)
             """,
             (
                 share_id,
@@ -189,6 +190,7 @@ def create_share(
                 expires_iso,
                 created_by_type,
                 created_by_label,
+                created_by_key_id,
                 now_iso,
             ),
         )
@@ -207,6 +209,7 @@ def create_share(
 
 def list_shares(
     thread_id: str | None = None,
+    created_by_key_id: str | None = None,
     include_urls: bool = False,
     base_url: str | None = None,
     limit: int = 100,
@@ -217,6 +220,11 @@ def list_shares(
             rows = conn.execute(
                 "SELECT * FROM shares WHERE thread_id = ? ORDER BY created_at DESC LIMIT ?",
                 (thread_id, limit),
+            ).fetchall()
+        elif created_by_key_id is not None:
+            rows = conn.execute(
+                "SELECT * FROM shares WHERE created_by_key_id = ? ORDER BY created_at DESC LIMIT ?",
+                (created_by_key_id, limit),
             ).fetchall()
         else:
             rows = conn.execute(
@@ -292,13 +300,18 @@ def consume_and_read_share(token: str) -> tuple[str, dict[str, Any] | None, str]
     return ("ok", meta, content_text)
 
 
-def revoke_share(share_id: str) -> None:
+def revoke_share(share_id: str, owner_key_id: str | None = None) -> None:
     now_iso = utc_now()
     storage_path: str | None = None
     with get_db(write=True) as conn:
-        row = conn.execute("SELECT id, storage_path FROM shares WHERE id = ?", (share_id,)).fetchone()
+        row = conn.execute(
+            "SELECT id, storage_path, created_by_key_id FROM shares WHERE id = ?",
+            (share_id,),
+        ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Публикация не найдена.")
+        if owner_key_id is not None and row["created_by_key_id"] != owner_key_id:
+            raise HTTPException(status_code=403, detail="Нельзя отозвать публикацию, созданную другим ключом.")
         storage_path = row["storage_path"]
         conn.execute("UPDATE shares SET revoked_at = ? WHERE id = ?", (now_iso, share_id))
     if storage_path:

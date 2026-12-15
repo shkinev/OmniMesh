@@ -32,19 +32,37 @@
 {% endif %}
 
 {% if new_api_key %}
-<div class="card alert-success-card stack-sm">
-  <strong>🔑 Новый API-ключ для standalone-агентов («{{ new_api_key.name }}»)</strong>
-  <p class="muted small">Сохраните ключ сейчас — повторно целиком он не отображается.</p>
-  <div class="copy-row">
-    <input type="text" readonly value="{{ new_api_key.api_key }}" id="new-pub-key">
-    <button type="button" class="btn btn-primary btn-sm" data-copy-target="new-pub-key">📋 Копировать ключ</button>
+<div class="card alert-success-card stack-md">
+  <div class="row-between">
+    <strong>🔑 Новый API-ключ для агента («{{ new_api_key.name }}»)</strong>
+    <span class="badge badge-warn">Показывается один раз</span>
   </div>
+  <p class="muted small">Отправьте готовый промпт ниже коллеге — его агент (Claude Code, Codex, Antigravity или Cursor) сам скачает скил <code>omnimesh-share</code> с сервера и настроит ключ.</p>
+
   <label class="field">
-    <span>Пример публикации через CLI (omnimesh.py)</span>
-    <textarea readonly rows="3" id="cli-share-example">curl -fsSL {{ base_url }}/client/omnimesh.py -o .omnimesh.py
-OMNIMESH_URL={{ base_url }} OMNIMESH_TOKEN={{ new_api_key.api_key }} python .omnimesh.py share ./report.html --ttl 1440 --one-time</textarea>
+    <span>Готовый промпт для агента коллеги (1 клик — и скил установлен)</span>
+    <textarea readonly rows="12" id="skill-install-prompt">{{ skill_install_prompt }}</textarea>
   </label>
-  <button type="button" class="btn btn-secondary btn-sm" data-copy-target="cli-share-example">📋 Копировать команду</button>
+  <div class="row-gap wrap">
+    <button type="button" class="btn btn-primary btn-sm" data-copy-target="skill-install-prompt">📋 Копировать промпт для агента</button>
+    <a href="{{ base_url }}/client/omnimesh-share.zip" class="btn btn-secondary btn-sm">⬇ Скачать скил (.zip)</a>
+  </div>
+
+  <details class="raw-details">
+    <summary>Ключ и ручная команда CLI отдельно</summary>
+    <div class="stack-sm">
+      <div class="copy-row">
+        <input type="text" readonly value="{{ new_api_key.api_key }}" id="new-pub-key">
+        <button type="button" class="btn btn-secondary btn-sm" data-copy-target="new-pub-key">📋 Копировать ключ</button>
+      </div>
+      <label class="field">
+        <span>Ручной запуск через CLI (omnimesh.py)</span>
+        <textarea readonly rows="2" id="cli-share-example">curl -fsSL {{ base_url }}/client/omnimesh.py -o .omnimesh.py
+OMNIMESH_URL={{ base_url }} OMNIMESH_TOKEN={{ new_api_key.api_key }} python .omnimesh.py share ./report.html --ttl 1440 --one-time</textarea>
+      </label>
+      <button type="button" class="btn btn-ghost btn-sm" data-copy-target="cli-share-example">📋 Копировать CLI-команду</button>
+    </div>
+  </details>
 </div>
 {% endif %}
 
@@ -101,8 +119,8 @@ OMNIMESH_URL={{ base_url }} OMNIMESH_TOKEN={{ new_api_key.api_key }} python .omn
   </section>
 
   <section class="card stack-md">
-    <h2>API-ключи для standalone-агентов</h2>
-    <p class="muted small">Выдайте ключ <code>om_pub_...</code> своему агенту (Claude Code, Codex, Antigravity, Orca), чтобы он мог выкладывать HTML/MD-отчёты и сразу отдавать вам ссылку — даже без треда OmniMesh.</p>
+    <h2>API-ключи и выдача скила коллегам</h2>
+    <p class="muted small">Создайте ключ <code>om_pub_...</code> — OmniMesh сразу сгенерирует готовый промпт для агента коллеги (Claude Code, Codex, Antigravity, Cursor), по которому агент сам скачает скил и настроит доступ. Каждый ключ видит и может удалять только свои публикации.</p>
 
     <form method="post" action="/shares/keys" class="copy-row">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

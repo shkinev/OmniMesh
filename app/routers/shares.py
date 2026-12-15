@@ -19,6 +19,7 @@ from app.security import (
     verify_csrf_token,
 )
 from app.services import files as file_svc
+from app.services import prompts as prompt_svc
 from app.services import shares as share_svc
 
 router = APIRouter(tags=["Shares"])
@@ -73,17 +74,17 @@ def _require_admin_strict(request: Request) -> str:
     return user
 
 
-def _require_share_publisher(request: Request) -> tuple[str, str, str]:
+def _require_share_publisher(request: Request) -> tuple[str, str, str, str | None]:
     """Authenticate standalone share publisher via Bearer om_pub_... OR Admin session/X-Admin-Token.
 
-    Returns (created_by_type, created_by_label, rate_limit_key).
+    Returns (created_by_type, created_by_label, rate_limit_key, owner_key_id_or_none).
     """
     auth = request.headers.get("Authorization", "")
     if auth.startswith("Bearer "):
         token = auth[7:].strip()
         key_info = share_svc.resolve_share_api_key(token)
         if key_info:
-            return ("api_key", f"API ({key_info['name']})", f"share_key:{key_info['id']}")
+            return ("api_key", f"API ({key_info['name']})", f"share_key:{key_info['id']}", key_info["id"])
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Недействительный или отозванный API-ключ публикаций.",
@@ -91,7 +92,7 @@ def _require_share_publisher(request: Request) -> tuple[str, str, str]:
 
     admin_user = get_admin_user_or_none(request)
     if admin_user:
-        return ("admin", f"Админ ({admin_user})", f"share_admin:{admin_user}")
+        return ("admin", f"Админ ({admin_user})", f"share_admin:{admin_user}", None)
 
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -104,6 +105,7 @@ async def parse_share_request(
     created_by_type: str,
     created_by_label: str,
     thread_id: str | None = None,
+    created_by_key_id: str | None = None,
 ) -> ShareOut:
     """Parse either multipart/form-data or JSON share creation payload."""
     settings = get_settings()
@@ -142,6 +144,7 @@ async def parse_share_request(
             max_views=max_views,
             ttl_minutes=ttl_minutes,
             thread_id=thread_id,
+            created_by_key_id=created_by_key_id,
             base_url=base_url,
         )
 
@@ -162,6 +165,7 @@ async def parse_share_request(
         max_views=req.max_views,
         ttl_minutes=req.ttl_minutes,
         thread_id=thread_id,
+        created_by_key_id=created_by_key_id,
         base_url=base_url,
     )
 
@@ -300,21 +304,26 @@ def open_one_time_share(
 
 @router.post("/api/v1/shares", response_model=ShareOut, status_code=201)
 async def api_create_share(request: Request) -> ShareOut:
-    by_type, by_label, rl_key = _require_share_publisher(request)
+    by_type, by_label, rl_key, key_id = _require_share_publisher(request)
     rate_limiter.check(rl_key)
-    return await parse_share_request(request, created_by_type=by_type, created_by_label=by_label)
+    return await parse_share_request(
+        request,
+        created_by_type=by_type,
+        created_by_label=by_label,
+        created_by_key_id=key_id,
+    )
 
 
 @router.get("/api/v1/shares", response_model=list[ShareOut])
 def api_list_shares(request: Request) -> list[ShareOut]:
-    _require_share_publisher(request)
-    return share_svc.list_shares(include_urls=False)
+    _by_type, _by_label, _rl_key, key_id = _require_share_publisher(request)
+    return share_svc.list_shares(created_by_key_id=key_id, include_urls=False)
 
 
 @router.delete("/api/v1/shares/{share_id}", status_code=204)
 def api_revoke_share(request: Request, share_id: str) -> Response:
-    _require_share_publisher(request)
-    share_svc.revoke_share(share_id)
+    _by_type, _by_label, _rl_key, key_id = _require_share_publisher(request)
+    share_svc.revoke_share(share_id, owner_key_id=key_id)
     return Response(status_code=204)
 
 
@@ -340,6 +349,7 @@ def admin_shares_page(request: Request) -> Response:
             "api_keys": share_svc.list_share_api_keys(),
             "base_url": base_url,
             "new_api_key": None,
+            "skill_install_prompt": None,
             "created_share": None,
             "error": None,
         },
@@ -415,6 +425,7 @@ async def admin_create_share_submit(request: Request) -> Response:
             "api_keys": share_svc.list_share_api_keys(),
             "base_url": base_url,
             "new_api_key": None,
+            "skill_install_prompt": None,
             "created_share": created_share,
             "error": error,
         },
@@ -446,6 +457,11 @@ def admin_create_share_key_submit(
         raise HTTPException(status_code=403, detail="Недействительный CSRF-токен.")
     base_url = _effective_base_url(request)
     new_key = share_svc.create_share_api_key(name)
+    skill_prompt = prompt_svc.build_share_skill_install_prompt(
+        api_key=new_key["api_key"],
+        key_name=new_key["name"],
+        base_url=base_url,
+    )
     return templates.TemplateResponse(
         request,
         "shares.html",
@@ -458,6 +474,7 @@ def admin_create_share_key_submit(
             "api_keys": share_svc.list_share_api_keys(),
             "base_url": base_url,
             "new_api_key": new_key,
+            "skill_install_prompt": skill_prompt,
             "created_share": None,
             "error": None,
         },

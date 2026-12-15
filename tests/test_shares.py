@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -13,6 +15,7 @@ import pytest
 
 from app.config import get_settings
 from app.db import get_db
+from app.security import create_csrf_token
 from app.services import maintenance as maint_svc
 from app.services import shares as share_svc
 from tests.conftest import make_two_agent_thread
@@ -290,3 +293,71 @@ def test_cli_share_command_for_both_thread_and_standalone_tokens(live_server: st
     out2 = json.loads(r2.stdout)
     assert out2["one_time"] is True
     assert out2["thread_id"] == t["id"]
+
+
+@pytest.mark.asyncio
+async def test_per_key_share_isolation(client, admin_client):
+    key_a = share_svc.create_share_api_key("Colleague A")
+    key_b = share_svc.create_share_api_key("Colleague B")
+    h_a = {"Authorization": f"Bearer {key_a['api_key']}"}
+    h_b = {"Authorization": f"Bearer {key_b['api_key']}"}
+
+    r_a = await client.post(
+        "/api/v1/shares",
+        headers=h_a,
+        json={"filename": "a.md", "content_text": "Only A", "ttl_minutes": 60},
+    )
+    r_b = await client.post(
+        "/api/v1/shares",
+        headers=h_b,
+        json={"filename": "b.md", "content_text": "Only B", "ttl_minutes": 60},
+    )
+    id_a = r_a.json()["id"]
+    id_b = r_b.json()["id"]
+
+    # Key A only lists its own share; Key B only lists its own share
+    list_a = (await client.get("/api/v1/shares", headers=h_a)).json()
+    list_b = (await client.get("/api/v1/shares", headers=h_b)).json()
+    assert [s["id"] for s in list_a] == [id_a]
+    assert [s["id"] for s in list_b] == [id_b]
+
+    # Key B CANNOT delete Key A's share -> 403 Forbidden
+    r_forb = await client.delete(f"/api/v1/shares/{id_a}", headers=h_b)
+    assert r_forb.status_code == 403
+
+    # Admin sees all and can delete any share
+    list_admin = (await admin_client.get("/api/v1/shares")).json()
+    assert {s["id"] for s in list_admin} >= {id_a, id_b}
+    assert (await admin_client.delete(f"/api/v1/shares/{id_a}")).status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_skill_download_endpoints_and_colleague_prompt(client, admin_client):
+    r_md = await client.get("/client/skill/omnimesh-share/SKILL.md")
+    assert r_md.status_code == 200
+    assert "name: omnimesh-share" in r_md.text
+    assert "{{BASE_URL}}" not in r_md.text
+    assert "http://testserver" in r_md.text
+
+    r_py = await client.get("/client/skill/omnimesh-share/scripts/publish.py")
+    assert r_py.status_code == 200
+    assert "{{BASE_URL}}" not in r_py.text
+    assert 'DEFAULT_URL = "http://testserver"' in r_py.text
+
+    r_zip = await client.get("/client/omnimesh-share.zip")
+    assert r_zip.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(r_zip.content)) as zf:
+        names = set(zf.namelist())
+        assert names == {"omnimesh-share/SKILL.md", "omnimesh-share/scripts/publish.py"}
+
+    # Admin creates a key on /shares -> page includes ready-to-copy colleague agent prompt
+    csrf = create_csrf_token("admin_shares")
+    r_key = await admin_client.post(
+        "/shares/keys",
+        data={"name": "Коллега Иван", "csrf_token": csrf},
+    )
+    assert r_key.status_code == 200
+    assert 'id="skill-install-prompt"' in r_key.text
+    assert "/client/skill/omnimesh-share/SKILL.md" in r_key.text
+    assert "/client/skill/omnimesh-share/scripts/publish.py" in r_key.text
+    assert "OMNIMESH_SHARE_TOKEN=om_pub_" in r_key.text

@@ -171,6 +171,13 @@ MIGRATIONS: list[tuple[int, str]] = [
         );
         """,
     ),
+    (
+        3,
+        """
+        ALTER TABLE shares ADD COLUMN created_by_key_id TEXT NULL REFERENCES share_api_keys(id) ON DELETE SET NULL;
+        CREATE INDEX IF NOT EXISTS idx_shares_key_id ON shares(created_by_key_id);
+        """,
+    ),
 ]
 
 

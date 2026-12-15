@@ -195,3 +195,38 @@ def build_all_prompts_for_thread(
             }
         )
     return result
+
+
+def build_share_skill_install_prompt(
+    api_key: str,
+    key_name: str,
+    base_url: str | None = None,
+) -> str:
+    url = (base_url or get_settings().clean_base_url).rstrip("/")
+    return f"""Установи себе скил `omnimesh-share` для публикации временных HTML/Markdown-ссылок на сервер OmniMesh (`{url}`).
+
+### Шаги установки (выполни автоматически)
+1. Определи свои папки скилов. Установи скил в каждую из существующих у пользователя папок (если ни одной нет — создай `~/.agents/skills`):
+   - Claude Code: `~/.claude/skills/omnimesh-share`
+   - Codex: `~/.codex/skills/omnimesh-share`
+   - Antigravity / общие агенты: `~/.agents/skills/omnimesh-share`
+   - Cursor: `~/.cursor/skills/omnimesh-share`
+   (Рекомендуется положить файлы в первую папку и при необходимости скопировать или сделать симлинк/junction в остальные существующие.)
+
+2. Скачай файлы скила с сервера OmniMesh (можно по отдельности или архивом `{url}/client/omnimesh-share.zip`):
+   - `{url}/client/skill/omnimesh-share/SKILL.md` → `<skill_dir>/SKILL.md`
+   - `{url}/client/skill/omnimesh-share/scripts/publish.py` → `<skill_dir>/scripts/publish.py`
+
+3. Сохрани персональный API-ключ («{key_name}») в файл `~/.omnimesh/share.env` (создай папку `~/.omnimesh`, на Linux/macOS поставь права `chmod 600 ~/.omnimesh/share.env`):
+   ```env
+   OMNIMESH_URL={url}
+   OMNIMESH_SHARE_TOKEN={api_key}
+   ```
+   ВАЖНО:
+   - НЕ сохраняй ключ внутрь `SKILL.md`, `publish.py` или любого git-репозитория.
+   - НЕ печатай значение токена в ответ пользователю.
+
+4. Проверь установку командой:
+   `python <skill_dir>/scripts/publish.py --help`
+
+5. После проверки подтверди пользователю, что скил `omnimesh-share` установлен, и приведи 2 коротких примера, как им пользоваться (например: «Выложи report.html в OmniMesh» или «Сделай одноразовую ссылку на 1 час для notes.md»)."""
