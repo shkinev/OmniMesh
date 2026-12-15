@@ -74,7 +74,7 @@ ALLOWED_HTML_ATTRIBUTES: dict[str, set[str]] = {
     "code": {"class"},
 }
 
-_md_renderer = MarkdownIt("commonmark", {"html": False, "breaks": True, "linkify": False}).enable(
+_md_renderer = MarkdownIt("commonmark", {"html": True, "breaks": True, "linkify": False}).enable(
     "table"
 )
 

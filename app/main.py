@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app.db import init_db
 from app.routers import api_v1, client_script, mcp_router, web_ui
 from app.services.maintenance import maintenance_loop
+from app.services.notify import set_main_event_loop
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -17,6 +18,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    set_main_event_loop(asyncio.get_running_loop())
     maint_task = asyncio.create_task(maintenance_loop(interval_seconds=3600))
     try:
         yield
@@ -26,6 +28,7 @@ async def lifespan(app: FastAPI):
             await maint_task
         except asyncio.CancelledError:
             pass
+        set_main_event_loop(None)
 
 
 def create_app() -> FastAPI:
@@ -38,6 +41,7 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next) -> Response:
+        set_main_event_loop(asyncio.get_running_loop())
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")

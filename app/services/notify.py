@@ -12,6 +12,12 @@ from app.config import get_settings
 logger = logging.getLogger("omnimesh.notify")
 
 _last_msg_notify: dict[str, float] = {}
+_main_loop: asyncio.AbstractEventLoop | None = None
+
+
+def set_main_event_loop(loop: asyncio.AbstractEventLoop | None) -> None:
+    global _main_loop
+    _main_loop = loop
 
 
 async def _send_telegram(text: str, chat_id_override: str = "") -> None:
@@ -80,8 +86,11 @@ def schedule_notification(
         loop = asyncio.get_running_loop()
         loop.create_task(_send_telegram(text, chat_id_override=chat_id_override))
     except RuntimeError:
-        # Called from sync test context without running loop — skip silently
-        pass
+        if _main_loop is not None and _main_loop.is_running():
+            asyncio.run_coroutine_threadsafe(
+                _send_telegram(text, chat_id_override=chat_id_override),
+                _main_loop,
+            )
 
 
 def reset_notify_throttle() -> None:
