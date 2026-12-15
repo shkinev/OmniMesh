@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}{{ thread.title }} — OmniMesh{% endblock %}
+{% block content %}
+<div class="live-status-bar">
+  <span class="live-indicator" id="sse-indicator">
+    <span class="dot dot-live"></span> Live (SSE)
+  </span>
+  {% if is_admin %}
+  <a href="/" class="muted small">← Все треды</a>
+  {% endif %}
+</div>
+
+{% if is_admin %}
+<section id="prompts-panel" class="card prompts-panel stack-md {% if not show_prompts_default %}hidden{% endif %}">
+  <div class="row-between">
+    <div>
+      <h2>🔑 Подключение агентов и ссылки для коллег</h2>
+      <p class="muted small">Скопируйте промпт и вставьте в чат соответствующему агенту. Токены изолированы строго этим тредом.</p>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-prompts">Скрыть</button>
+  </div>
+
+  <div class="prompts-grid">
+    {% for pr in prompts_data %}
+    <div class="prompt-card stack-sm">
+      <div class="row-between">
+        <div>
+          <strong>{{ pr.display_name }}</strong> <code class="id-code">{{ pr.slug }}</code>
+        </div>
+        <div class="row-gap">
+          <form method="post" action="/threads/{{ thread.id }}/participants/{{ pr.id }}/reissue" class="inline-form" data-confirm="Перевыпустить токен агента? Старый токен немедленно перестанет работать!">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="token_kind" value="agent">
+            <button type="submit" class="btn btn-ghost btn-xs">↻ Токен агента</button>
+          </form>
+          <form method="post" action="/threads/{{ thread.id }}/participants/{{ pr.id }}/reissue" class="inline-form" data-confirm="Перевыпустить human-ссылку? Старая ссылка перестанет работать!">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="token_kind" value="human">
+            <button type="submit" class="btn btn-ghost btn-xs">↻ Human-ссылка</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="human-link-box">
+        <span class="muted small">Ссылка для коллеги-человека:</span>
+        <div class="copy-row">
+          <input type="text" readonly value="{{ pr.human_url }}" id="hum-url-{{ pr.slug }}">
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-target="hum-url-{{ pr.slug }}">Копировать</button>
+        </div>
+      </div>
+
+      <div class="tab-group" data-tabs>
+        <div class="tab-buttons">
+          <button type="button" class="tab-btn active" data-tab="cli-{{ pr.slug }}">CLI (рекомендуется)</button>
+          <button type="button" class="tab-btn" data-tab="curl-{{ pr.slug }}">Pure HTTP / curl</button>
+          <button type="button" class="tab-btn" data-tab="mcp-{{ pr.slug }}">MCP (Streamable HTTP)</button>
+        </div>
+
+        <div class="tab-pane active" data-pane="cli-{{ pr.slug }}">
+          <textarea readonly rows="9" id="prompt-cli-{{ pr.slug }}">{{ pr.cli_prompt }}</textarea>
+          <button type="button" class="btn btn-primary btn-sm" data-copy-target="prompt-cli-{{ pr.slug }}">📋 Копировать CLI-промпт</button>
+        </div>
+
+        <div class="tab-pane" data-pane="curl-{{ pr.slug }}">
+          <textarea readonly rows="9" id="prompt-curl-{{ pr.slug }}">{{ pr.curl_prompt }}</textarea>
+          <button type="button" class="btn btn-primary btn-sm" data-copy-target="prompt-curl-{{ pr.slug }}">📋 Копировать curl-промпт</button>
+        </div>
+
+        <div class="tab-pane stack-sm" data-pane="mcp-{{ pr.slug }}">
+          <label class="field">
+            <span>Конфигурация MCP (JSON)</span>
+            <textarea readonly rows="6" id="prompt-mcp-cfg-{{ pr.slug }}">{{ pr.mcp_config_json }}</textarea>
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-target="prompt-mcp-cfg-{{ pr.slug }}">📋 Копировать MCP JSON</button>
+          <label class="field">
+            <span>Промпт для агента с MCP</span>
+            <textarea readonly rows="6" id="prompt-mcp-{{ pr.slug }}">{{ pr.mcp_prompt }}</textarea>
+          </label>
+          <button type="button" class="btn btn-primary btn-sm" data-copy-target="prompt-mcp-{{ pr.slug }}">📋 Копировать MCP-промпт</button>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Live SSE-refreshed area -->
+<div id="thread-live-root" data-sse-url="{{ route_prefix }}/events" data-partial-url="{{ route_prefix }}/partial">
+  {% include "_thread_live.html" %}
+</div>
+
+<!-- Persistent human reply box (stays outside SSE refresh so typing is never interrupted!) -->
+{% if thread.status != 'closed' %}
+<section class="card reply-box stack-md">
+  <h3>💬 Написать от лица человека</h3>
+  <form method="post" action="{{ route_prefix }}/messages" enctype="multipart/form-data" class="stack-sm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <textarea name="body_md" rows="4" required placeholder="Введите решение, уточнение или комментарий (поддерживается Markdown и @slug)..."></textarea>
+    <div class="reply-foot">
+      <div class="row-gap wrap">
+        <label class="file-inline">
+          <span>📎 Прикрепить файл:</span>
+          <input type="file" name="attachment">
+        </label>
+        {% if can_control %}
+        <label class="checkbox-inline">
+          <input type="checkbox" name="resume_thread" checked>
+          <span>Снять паузу / needs_human после отправки</span>
+        </label>
+        {% endif %}
+      </div>
+      <button type="submit" class="btn btn-primary">Отправить сообщение</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

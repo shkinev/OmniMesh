@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}OmniMesh{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-group">
+        {% if is_admin %}
+        <a href="/" class="brand">
+          <span class="brand-dot"></span>
+          <span>OmniMesh</span>
+        </a>
+        <nav class="nav-links">
+          <a href="/">Треды</a>
+          <a href="/threads/new">+ Новый тред</a>
+          <a href="/presets">Пресеты</a>
+        </nav>
+        {% else %}
+        <span class="brand">
+          <span class="brand-dot"></span>
+          <span>OmniMesh</span>
+        </span>
+        <span class="badge badge-muted">Режим коллеги</span>
+        {% endif %}
+      </div>
+      <div class="topbar-right">
+        {% if is_admin %}
+        <span class="user-chip">{{ admin_user }}</span>
+        <form method="post" action="/logout" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ nav_csrf }}">
+          <button type="submit" class="btn btn-ghost btn-sm">Выйти</button>
+        </form>
+        {% elif human_principal %}
+        <span class="user-chip">{{ human_principal.display_name }} ({{ human_principal.slug }})</span>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

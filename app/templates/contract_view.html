@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ contract.name }} v{{ contract.version }} — OmniMesh{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>📄 {{ contract.name }} <span class="badge badge-info">v{{ contract.version }}</span></h1>
+    <p class="muted small">
+      Тред: <a href="{{ route_prefix }}">{{ thread.title }}</a> ·
+      Автор версии: <strong>{{ contract.author_label }}</strong> ·
+      {{ contract.created_at }} · SHA-256: <code>{{ contract.sha256[:12] }}</code>
+    </p>
+    {% if contract.change_summary %}
+    <p class="muted">Комментарий: {{ contract.change_summary }}</p>
+    {% endif %}
+  </div>
+  <div class="row-gap">
+    <a href="{{ route_prefix }}" class="btn btn-ghost btn-sm">← В тред</a>
+    <a href="{{ route_prefix }}/contracts/{{ contract.name }}?version={{ contract.version }}&download=1" class="btn btn-primary btn-sm">⬇ Скачать</a>
+  </div>
+</div>
+
+<div class="contract-layout">
+  <div class="stack-md">
+    {% if diff_data %}
+    <section class="card stack-sm">
+      <div class="row-between">
+        <h2>Diff: v{{ diff_data.from_version }} → v{{ diff_data.to_version }}</h2>
+        <a href="{{ route_prefix }}/contracts/{{ contract.name }}?version={{ diff_data.to_version }}" class="btn btn-ghost btn-sm">Показать целиком</a>
+      </div>
+      {% if not diff_data.rows %}
+      <p class="muted">Изменений между версиями нет.</p>
+      {% else %}
+      <div class="diff-viewer">
+        {% for row in diff_data.rows %}
+        <div class="diff-line diff-{{ row.kind }}">{{ row.text }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="card stack-sm">
+      <div class="row-between">
+        <h2>Содержимое (v{{ contract.version }})</h2>
+        <button type="button" class="btn btn-secondary btn-sm" data-copy-target="contract-raw">📋 Копировать сырой текст</button>
+      </div>
+      <div class="md-body">{{ contract.content_md | md | safe }}</div>
+      <details class="raw-details">
+        <summary>Показать исходный текст (Markdown / YAML / JSON)</summary>
+        <textarea readonly rows="16" id="contract-raw">{{ contract.content_md }}</textarea>
+      </details>
+    </section>
+  </div>
+
+  <aside class="card stack-sm">
+    <h3>История версий</h3>
+    <ul class="side-list">
+      {% for v in contract.versions %}
+      <li class="side-item {% if v.version == contract.version %}side-item-active{% endif %}">
+        <div class="side-item-info">
+          <a href="{{ route_prefix }}/contracts/{{ contract.name }}?version={{ v.version }}" class="side-link">
+            <strong>v{{ v.version }}</strong> — {{ v.author_label }}
+          </a>
+          {% if v.change_summary %}<span class="muted small">{{ v.change_summary }}</span>{% endif %}
+          <span class="muted small">{{ v.created_at | reltime }}</span>
+        </div>
+        {% if v.version > 1 %}
+        <a href="{{ route_prefix }}/contracts/{{ contract.name }}?diff_from={{ v.version - 1 }}&diff_to={{ v.version }}" class="btn btn-ghost btn-xs">Diff</a>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </aside>
+</div>
+{% endblock %}

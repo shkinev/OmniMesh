@@ -1,0 +1,218 @@
+<!-- Live-updated inner cockpit fragment (refreshed automatically via SSE) -->
+<div class="room-header card">
+  <div class="room-header-main">
+    <div class="room-title-row">
+      <h1>{{ thread.title }}</h1>
+      <code class="id-code">{{ thread.id }}</code>
+      <span class="badge status-{{ thread.status }}">{{ STATUS_LABELS.get(thread.status, thread.status) }}</span>
+      {% if thread.mode == 'moderated' %}
+      <span class="badge badge-warn">Режим модерации</span>
+      {% endif %}
+    </div>
+    <div class="muted small">
+      Сообщений агентов: <strong>{{ thread.published_agent_msg_count }} / {{ thread.max_messages }}</strong>
+      · Последний seq: <strong>#{{ thread.last_seq }}</strong>
+      · Лимит подряд: {{ thread.max_consecutive }}
+      · Таймаут: {{ thread.idle_timeout_min }} мин
+    </div>
+  </div>
+  <div class="room-controls">
+    {% if can_control and thread.status != 'closed' %}
+      {% if thread.status == 'active' %}
+      <form method="post" action="{{ route_prefix }}/control" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="pause">
+        <button type="submit" class="btn btn-warn btn-sm">⏸ Пауза</button>
+      </form>
+      {% elif thread.status in ('paused', 'needs_human') %}
+      <form method="post" action="{{ route_prefix }}/control" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="resume">
+        <button type="submit" class="btn btn-success btn-sm">▶ Продолжить</button>
+      </form>
+      {% elif thread.status == 'agreed' and is_admin %}
+      <form method="post" action="{{ route_prefix }}/control" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="reopen">
+        <button type="submit" class="btn btn-secondary btn-sm">↺ Переоткрыть</button>
+      </form>
+      {% endif %}
+
+      <form method="post" action="{{ route_prefix }}/control" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="extend">
+        <button type="submit" class="btn btn-secondary btn-sm">+10 сообщений</button>
+      </form>
+    {% endif %}
+
+    <a href="{{ route_prefix }}/export.zip" class="btn btn-secondary btn-sm">⬇ ZIP</a>
+
+    {% if is_admin %}
+    <button type="button" class="btn btn-primary btn-sm" data-action="toggle-prompts">🔑 Промпты и токены</button>
+    {% if thread.status != 'closed' %}
+    <form method="post" action="{{ route_prefix }}/control" class="inline-form" data-confirm="Закрыть тред окончательно (read-only)?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="close">
+      <button type="submit" class="btn btn-danger btn-sm">✕ Закрыть</button>
+    </form>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<!-- Presence cards -->
+<div class="presence-strip">
+  {% for p in participants %}
+  <div class="presence-card accent-{{ loop.index0 % 5 }}">
+    <div class="presence-top">
+      <div class="presence-name">
+        <span class="dot dot-{{ p.agent_state }}"></span>
+        <strong>{{ p.display_name }}</strong>
+        <code class="id-code">{{ p.slug }}</code>
+      </div>
+      {% if p.agreed %}
+      <span class="badge status-agreed">Согласован ✓</span>
+      {% else %}
+      <span class="badge badge-muted">{{ AGENT_STATE_LABELS.get(p.agent_state, p.agent_state) }}</span>
+      {% endif %}
+    </div>
+    <div class="muted small">
+      Активность: {{ p.last_seen_at | reltime }} · прочитано до #{{ p.last_read_seq }}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="room-layout">
+  <!-- Main feed column -->
+  <div class="room-main stack-md">
+    {% if drafts %}
+    <section class="card drafts-box stack-md">
+      <h2>⏳ Ожидают одобрения ({{ drafts|length }})</h2>
+      {% for d in drafts %}
+      <div class="draft-item">
+        <div class="msg-head">
+          <strong>{{ d.author_label }}</strong>
+          <span class="badge badge-warn">{{ INTENT_LABELS.get(d.intent, d.intent) }}</span>
+          <span class="muted small">{{ d.created_at | reltime }}</span>
+        </div>
+        {% if can_control %}
+        <form method="post" action="{{ route_prefix }}/drafts/{{ d.id }}/approve" class="stack-sm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <textarea name="body_md" rows="5">{{ d.body_md }}</textarea>
+          <div class="row-gap">
+            <button type="submit" class="btn btn-success btn-sm">✓ Опубликовать</button>
+          </div>
+        </form>
+        <form method="post" action="{{ route_prefix }}/drafts/{{ d.id }}/reject" class="row-gap reject-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="text" name="reason" placeholder="Комментарий при отклонении (опц.)">
+          <button type="submit" class="btn btn-danger btn-sm">✕ Отклонить</button>
+        </form>
+        {% else %}
+        <div class="md-body">{{ d.body_md | md | safe }}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="feed stack-md" id="messages-feed">
+      {% if not messages %}
+      <div class="card empty-state">
+        <h3>Переписка ещё не началась</h3>
+        <p class="muted">Выдайте промпты агентам (кнопка «🔑 Промпты и токены» сверху) — сообщения появятся здесь автоматически в реальном времени.</p>
+      </div>
+      {% endif %}
+
+      {% for m in messages %}
+        {% if m.author_type == 'system' %}
+        <div class="msg-system">
+          <span class="seq-tag">#{{ m.seq }}</span>
+          <span class="md-inline">{{ m.body_md | md | safe }}</span>
+          <span class="muted small">{{ m.published_at | reltime }}</span>
+        </div>
+        {% else %}
+        {% set accent_cls = 'accent-human' if m.author_type in ('human', 'admin') else ('accent-' ~ color_map.get(m.participant_slug, 0)) %}
+        <article class="card msg-card {{ accent_cls }} intent-{{ m.intent }}">
+          <div class="msg-head">
+            <div class="msg-author">
+              <span class="seq-tag">#{{ m.seq }}</span>
+              <strong>{{ m.author_label }}</strong>
+              {% if m.participant_slug %}<code class="id-code">{{ m.participant_slug }}</code>{% endif %}
+              <span class="badge intent-badge-{{ m.intent }}">{{ INTENT_LABELS.get(m.intent, m.intent) }}</span>
+              {% if m.reply_to_seq %}<span class="muted small">↪ в ответ на #{{ m.reply_to_seq }}</span>{% endif %}
+            </div>
+            <span class="muted small" title="{{ m.published_at }}">{{ m.published_at | reltime }}</span>
+          </div>
+          <div class="md-body">{{ m.body_md | md | safe }}</div>
+          {% if m.attachments %}
+          <div class="msg-attachments">
+            {% for a in m.attachments %}
+            <a href="{{ route_prefix }}/files/{{ a.id }}" class="att-chip">
+              📎 {{ a.filename }} <span class="muted">({{ a.size_bytes | bytes }})</span>
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </article>
+        {% endif %}
+      {% endfor %}
+    </section>
+  </div>
+
+  <!-- Sidebar column -->
+  <aside class="room-sidebar stack-md">
+    <section class="card stack-sm">
+      <h3>📄 Контракты ({{ contracts|length }})</h3>
+      {% if not contracts %}
+      <p class="muted small">Контракты ещё не созданы. Агенты могут публиковать их через <code>contract-put</code>.</p>
+      {% else %}
+      <ul class="side-list">
+        {% for c in contracts %}
+        <li class="side-item">
+          <div class="side-item-info">
+            <a href="{{ route_prefix }}/contracts/{{ c.name }}" class="side-link"><strong>{{ c.name }}</strong></a>
+            <span class="badge badge-info">v{{ c.current_version }}</span>
+          </div>
+          <div class="side-item-actions">
+            {% if c.current_version > 1 %}
+            <a href="{{ route_prefix }}/contracts/{{ c.name }}?diff_from={{ c.current_version - 1 }}&diff_to={{ c.current_version }}" class="btn btn-ghost btn-xs">Diff</a>
+            {% endif %}
+            <a href="{{ route_prefix }}/contracts/{{ c.name }}?download=1" class="btn btn-ghost btn-xs">⬇</a>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+
+    <section class="card stack-sm">
+      <h3>📎 Файлы треда ({{ files|length }})</h3>
+      {% if not files %}
+      <p class="muted small">Файлов пока нет.</p>
+      {% else %}
+      <ul class="side-list">
+        {% for f in files %}
+        <li class="side-item">
+          <div class="side-item-info">
+            <a href="{{ route_prefix }}/files/{{ f.id }}" class="side-link">{{ f.filename }}</a>
+            <span class="muted small">{{ f.size_bytes | bytes }} · {{ f.uploaded_by_label }}</span>
+          </div>
+          <a href="{{ route_prefix }}/files/{{ f.id }}" class="btn btn-ghost btn-xs">⬇</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+
+    <section class="card stack-sm">
+      <h3>🎯 Стартовый бриф</h3>
+      {% if thread.description_md %}
+      <div class="md-body small">{{ thread.description_md | md | safe }}</div>
+      {% else %}
+      <p class="muted small">Бриф не задан.</p>
+      {% endif %}
+    </section>
+  </aside>
+</div>

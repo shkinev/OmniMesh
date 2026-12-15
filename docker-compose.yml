@@ -1,0 +1,14 @@
+services:
+  omnimesh:
+    build: .
+    container_name: omnimesh
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /data
+    ports:
+      - "127.0.0.1:${PORT:-18090}:8000"
+    volumes:
+      - ./data:/data

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Пресеты сторон — OmniMesh{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Пресеты проектов и сторон</h1>
+    <p class="muted">Сохраните часто используемые стороны (например «Хаб», «Сайт», «Мобилка»), чтобы подставлять их в 1 клик при создании треда.</p>
+  </div>
+  <a href="/" class="btn btn-ghost">← К тредам</a>
+</div>
+
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+<div class="grid-2">
+  <section class="card stack-md">
+    <h2>Добавить пресет</h2>
+    <form method="post" action="/presets" class="stack-sm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="field">
+        <span>Название пресета *</span>
+        <input type="text" name="name" required placeholder="Например: Основной Backend">
+      </label>
+      <label class="field">
+        <span>Slug (латиница) *</span>
+        <input type="text" name="slug" required pattern="[a-z0-9][a-z0-9_-]{0,39}" placeholder="hub">
+      </label>
+      <label class="field">
+        <span>Отображаемое имя *</span>
+        <input type="text" name="display_name" required placeholder="Хаб (Backend)">
+      </label>
+      <label class="field">
+        <span>Зона ответственности (role_brief)</span>
+        <textarea name="role_brief" rows="3" placeholder="REST API, база данных, авторизация и контракты..."></textarea>
+      </label>
+      <button type="submit" class="btn btn-primary">Сохранить пресет</button>
+    </form>
+  </section>
+
+  <section class="card stack-md">
+    <h2>Сохранённые пресеты ({{ presets|length }})</h2>
+    {% if not presets %}
+    <p class="muted">Пресетов пока нет.</p>
+    {% else %}
+    <ul class="side-list">
+      {% for pr in presets %}
+      <li class="side-item">
+        <div class="side-item-info">
+          <strong>{{ pr.name }}</strong>
+          <span class="muted small"><code>{{ pr.slug }}</code> · {{ pr.display_name }}</span>
+          {% if pr.role_brief %}<span class="muted small">{{ pr.role_brief }}</span>{% endif %}
+        </div>
+        <form method="post" action="/presets/{{ pr.id }}/delete" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-danger btn-xs">Удалить</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

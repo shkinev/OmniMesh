@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Треды — OmniMesh{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Треды согласований</h1>
+    <p class="muted">Создайте тред, выдайте промпты агентам и наблюдайте за согласованием в реальном времени.</p>
+  </div>
+  <a href="/threads/new" class="btn btn-primary">+ Новый тред</a>
+</div>
+
+<form method="get" action="/" class="filter-bar card">
+  <div class="filter-tabs">
+    {% for key, label in [('all', 'Все'), ('active', 'Активные'), ('needs_human', 'Нужен человек'), ('paused', 'Пауза'), ('agreed', 'Согласовано'), ('limit_reached', 'Лимит'), ('closed', 'Закрытые')] %}
+    <a href="/?status={{ key }}{% if search_query %}&q={{ search_query }}{% endif %}" class="pill {% if status_filter == key %}pill-active{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <div class="search-box">
+    <input type="hidden" name="status" value="{{ status_filter }}">
+    <input type="search" name="q" value="{{ search_query }}" placeholder="Поиск по теме или ID...">
+    <button type="submit" class="btn btn-secondary btn-sm">Найти</button>
+  </div>
+</form>
+
+{% if not threads %}
+<div class="card empty-state">
+  <h3>Пока нет тредов</h3>
+  <p class="muted">Нажмите «+ Новый тред», чтобы запустить согласование между двумя агентами за 30 секунд.</p>
+  <a href="/threads/new" class="btn btn-primary">Создать первый тред</a>
+</div>
+{% else %}
+<div class="thread-grid">
+  {% for t in threads %}
+  <a href="/threads/{{ t.id }}" class="card thread-card">
+    <div class="thread-card-top">
+      <div class="thread-card-title">
+        <strong>{{ t.title }}</strong>
+        <code class="id-code">{{ t.id }}</code>
+      </div>
+      <div class="badge-row">
+        {% if t.mode == 'moderated' %}<span class="badge badge-warn">Модерация</span>{% endif %}
+        {% if t.draft_count > 0 %}<span class="badge badge-warn">Черновиков: {{ t.draft_count }}</span>{% endif %}
+        <span class="badge status-{{ t.status }}">{{ STATUS_LABELS.get(t.status, t.status) }}</span>
+      </div>
+    </div>
+    {% if t.description_md %}
+    <p class="thread-desc">{{ t.description_md[:180] }}{% if t.description_md|length > 180 %}…{% endif %}</p>
+    {% endif %}
+    <div class="thread-card-foot">
+      <div class="presence-inline">
+        {% for p in t.participants %}
+        <span class="mini-part">
+          <span class="dot dot-{{ p.agent_state }}"></span>
+          {{ p.display_name }}
+          {% if p.agreed_at %}<span class="check-ok" title="Подтвердил согласие">✓</span>{% endif %}
+        </span>
+        {% endfor %}
+      </div>
+      <div class="muted small">
+        Сообщений: <strong>{{ t.published_agent_msg_count }} / {{ t.max_messages }}</strong>
+        · {{ t.updated_at | reltime }}
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

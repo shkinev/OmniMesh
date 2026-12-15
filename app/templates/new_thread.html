@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Новый тред — OmniMesh{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Новый тред согласования</h1>
+    <p class="muted">Заполните цель и участников — OmniMesh сразу сгенерирует промпты (CLI / curl / MCP) и ссылки для коллег.</p>
+  </div>
+  <a href="/" class="btn btn-ghost">← К списку</a>
+</div>
+
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+<form method="post" action="/threads/new" enctype="multipart/form-data" class="stack-lg">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  <section class="card stack-md">
+    <h2>1. Основное</h2>
+    <label class="field">
+      <span>Название треда *</span>
+      <input type="text" name="title" required placeholder="Например: API авторизации и список станций v2">
+    </label>
+    <label class="field">
+      <span>Стартовый бриф (Markdown)</span>
+      <textarea name="description_md" rows="4" placeholder="Цель переговоров, рамки задачи, что именно должно быть зафиксировано в итоговом контракте..."></textarea>
+    </label>
+  </section>
+
+  <section class="card stack-md">
+    <div class="row-between">
+      <div>
+        <h2>2. Участники (стороны)</h2>
+        <p class="muted small">По умолчанию 2 стороны. Можно добавить 3 и более (поддерживается @mention маршрутизация).</p>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" data-action="add-participant">+ Добавить участника</button>
+    </div>
+
+    {% if presets %}
+    <div class="preset-bar">
+      <span class="muted small">Быстрая подстановка пресета в свободную/новую строку:</span>
+      <div class="preset-chips">
+        {% for pr in presets %}
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          data-action="apply-preset"
+          data-slug="{{ pr.slug }}"
+          data-display-name="{{ pr.display_name }}"
+          data-role-brief="{{ pr.role_brief }}"
+        >{{ pr.name }} ({{ pr.slug }})</button>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div id="participants-list" class="stack-md">
+      <div class="participant-row" data-p-idx="0">
+        <div class="p-grid">
+          <label class="field">
+            <span>Slug (латиница) *</span>
+            <input type="text" name="p_slug" value="hub" pattern="[a-z0-9][a-z0-9_-]{0,39}" required>
+          </label>
+          <label class="field">
+            <span>Название стороны *</span>
+            <input type="text" name="p_display_name" value="Хаб (Backend)" required>
+          </label>
+          <label class="field p-radio">
+            <span>Начинает первым</span>
+            <input type="radio" name="starts_first_idx" value="0" checked>
+          </label>
+        </div>
+        <label class="field">
+          <span>Зона ответственности (role_brief)</span>
+          <input type="text" name="p_role_brief" placeholder="Отвечает за REST API, модели данных, авторизацию и обратную совместимость">
+        </label>
+      </div>
+
+      <div class="participant-row" data-p-idx="1">
+        <div class="p-grid">
+          <label class="field">
+            <span>Slug (латиница) *</span>
+            <input type="text" name="p_slug" value="site" pattern="[a-z0-9][a-z0-9_-]{0,39}" required>
+          </label>
+          <label class="field">
+            <span>Название стороны *</span>
+            <input type="text" name="p_display_name" value="Сайт (Frontend)" required>
+          </label>
+          <label class="field p-radio">
+            <span>Начинает первым</span>
+            <input type="radio" name="starts_first_idx" value="1">
+          </label>
+        </div>
+        <label class="field">
+          <span>Зона ответственности (role_brief)</span>
+          <input type="text" name="p_role_brief" placeholder="Отвечает за клиентские запросы, UI-состояния и UX-требования">
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card stack-md">
+    <h2>3. Параметры контроля (Guardrails)</h2>
+    <div class="grid-3">
+      <label class="field">
+        <span>Режим публикации</span>
+        <select name="mode">
+          <option value="direct" selected>direct — сразу публиковать</option>
+          <option value="moderated">moderated — черновики с одобрением</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Лимит сообщений агентов (4..200)</span>
+        <input type="number" name="max_messages" value="20" min="4" max="200">
+      </label>
+      <label class="field">
+        <span>Макс. сообщений подряд (1..20)</span>
+        <input type="number" name="max_consecutive" value="2" min="1" max="20">
+      </label>
+      <label class="field">
+        <span>Таймаут ожидания, мин</span>
+        <input type="number" name="idle_timeout_min" value="15" min="1" max="240">
+      </label>
+      <label class="field">
+        <span>Telegram Chat ID (опц. override)</span>
+        <input type="text" name="telegram_chat_id" placeholder="По умолчанию из .env">
+      </label>
+      <label class="field checkbox-field">
+        <input type="checkbox" name="allow_collab_control" checked>
+        <span>Разрешить коллеге по human-ссылке ставить паузу, продлевать лимит и модерировать</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="card stack-md">
+    <h2>4. Стартовые материалы (опционально)</h2>
+    <div class="grid-2">
+      <label class="field">
+        <span>Имя стартового контракта</span>
+        <input type="text" name="initial_contract_name" placeholder="например: api-contract.md">
+      </label>
+      <label class="field">
+        <span>Стартовые файлы-вложения</span>
+        <input type="file" name="initial_files" multiple>
+      </label>
+    </div>
+    <label class="field">
+      <span>Содержимое стартового контракта (v1)</span>
+      <textarea name="initial_contract_content" rows="5" placeholder="# API Contract v1&#10;..."></textarea>
+    </label>
+  </section>
+
+  <div class="form-actions">
+    <a href="/" class="btn btn-ghost">Отмена</a>
+    <button type="submit" class="btn btn-primary">Создать тред и получить промпты</button>
+  </div>
+</form>
+{% endblock %}
