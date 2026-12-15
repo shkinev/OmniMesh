@@ -240,7 +240,8 @@ async def test_thread_agent_rest_and_mcp_publish_share(client):
     assert "/s/om_shr_" in share_obj["url"]
 
 
-def test_cli_share_command_for_both_thread_and_standalone_tokens(live_server: str, tmp_path: Path):
+def test_cli_share_command_for_both_thread_and_standalone_tokens(live_server: str, test_settings, tmp_path: Path):
+    test_settings.base_url = live_server
     resp = httpx.get(f"{live_server}/client/omnimesh.py", timeout=5.0)
     assert resp.status_code == 200
     script_path = tmp_path / ".omnimesh.py"
