@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.db import init_db
-from app.routers import api_v1, client_script, mcp_router, web_ui
+from app.routers import api_v1, client_script, mcp_router, shares, web_ui
 from app.services.maintenance import maintenance_loop
 from app.services.notify import set_main_event_loop
 
@@ -46,6 +46,7 @@ def create_app() -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet, noimageindex")
         if request.headers.get("x-forwarded-proto") == "https" or request.url.scheme == "https":
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         if not request.url.path.startswith("/docs") and not request.url.path.startswith("/redoc"):
@@ -60,6 +61,7 @@ def create_app() -> FastAPI:
     app.include_router(api_v1.router)
     app.include_router(mcp_router.router)
     app.include_router(client_script.router)
+    app.include_router(shares.router)
     app.include_router(web_ui.router)
     return app
 

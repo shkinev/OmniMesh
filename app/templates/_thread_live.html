@@ -206,6 +206,29 @@
       {% endif %}
     </section>
 
+    {% if shares %}
+    <section class="card stack-sm">
+      <h3>🔗 Публичные ссылки ({{ shares|length }})</h3>
+      <ul class="side-list">
+        {% for s in shares %}
+        <li class="side-item">
+          <div class="side-item-info">
+            {% if s.status == 'active' and s.url %}
+            <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer" class="side-link"><strong>{{ s.title }}</strong></a>
+            {% else %}
+            <span class="muted">{{ s.title }} ({{ s.status }})</span>
+            {% endif %}
+            <span class="muted small">{{ s.format | upper }} · {{ s.views_count }}{% if s.max_views %}/{{ s.max_views }}{% endif %} · до {{ s.expires_at }}</span>
+          </div>
+          {% if s.status == 'active' and s.url %}
+          <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">↗</a>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
     <section class="card stack-sm">
       <h3>🎯 Стартовый бриф</h3>
       {% if thread.description_md %}

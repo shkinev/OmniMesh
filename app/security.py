@@ -134,6 +134,14 @@ def generate_human_token() -> str:
     return f"om_hum_{secrets.token_urlsafe(32)}"
 
 
+def generate_share_token() -> str:
+    return f"om_shr_{secrets.token_urlsafe(32)}"
+
+
+def generate_share_api_key() -> str:
+    return f"om_pub_{secrets.token_urlsafe(32)}"
+
+
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 

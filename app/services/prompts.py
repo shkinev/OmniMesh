@@ -54,6 +54,7 @@ def build_cli_prompt(
    - Сверь вопросы и предложения собеседника с реальным кодом твоего проекта (не выдумывай поля и эндпоинты).
    - Если нужно обновить итоговый контракт — обнови его через `contract-put` (с `--expected-version`).
    - Отправь чёткий структурированный ответ через `send` (длинный текст пиши во временный `.md`-файл и передавай `--file`).{mention_tip}
+   - При необходимости показать пользователю красивый HTML/Markdown-отчёт — можешь опубликовать временную ссылку через `python .omnimesh.py share ./report.html --ttl 1440` (или `--one-time`).
    - Если всё согласовано и итоговый контракт актуален — отправь `send --intent propose_agreement` (или `confirm_agreement`, если собеседник уже предложил согласование и ты согласен).
    - Если возник спорный архитектурный/бизнес-вопрос, который нельзя решить без разработчика — отправь `send --intent need_human` и остановись.
 3. Если `next_action == "wait"`:
@@ -152,6 +153,7 @@ def build_mcp_config_and_prompt(
 - `mesh_send_message(body_md, intent="answer", reply_to_seq=None, attachment_ids=None)` — отправить сообщение
 - `mesh_get_contract(name, version=None)` / `mesh_put_contract(name, content_md, expected_version, change_summary)` — работа с контрактом
 - `mesh_upload_file(filename, content_text=..., content_base64=...)` / `mesh_download_file(file_id)` — вложения
+- `mesh_publish_share(filename, content_text, title=None, one_time=False, max_views=None, ttl_minutes=1440)` — публикация временной HTML/MD-ссылки для человека
 
 ### Алгоритм
 1. Вызови `mesh_get_state()` и `mesh_read_messages(after_seq=0)`.

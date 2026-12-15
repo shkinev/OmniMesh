@@ -153,3 +153,34 @@ class PresetCreate(BaseModel):
     slug: str = Field(..., min_length=1, max_length=40, pattern=r"^[a-z0-9][a-z0-9_-]{0,39}$")
     display_name: str = Field(..., min_length=1, max_length=100)
     role_brief: str = Field(default="", max_length=2000)
+
+
+class ShareCreateJsonRequest(BaseModel):
+    filename: str = Field(..., min_length=1, max_length=120)
+    content_text: str | None = None
+    content_base64: str | None = None
+    title: str | None = Field(default=None, max_length=200)
+    one_time: bool = False
+    max_views: int | None = Field(default=None, ge=1, le=100_000)
+    ttl_minutes: int = Field(default=1440, ge=1, le=129_600)
+
+
+class ShareOut(BaseModel):
+    id: str
+    url: str | None = None
+    thread_id: str | None = None
+    title: str
+    filename: str
+    format: Literal["html", "md"]
+    size_bytes: int
+    sha256: str
+    one_time: bool
+    max_views: int | None = None
+    views_count: int
+    status: str
+    expires_at: str
+    revoked_at: str | None = None
+    created_by_type: str
+    created_by_label: str
+    last_viewed_at: str | None = None
+    created_at: str

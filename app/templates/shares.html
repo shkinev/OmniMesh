@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Публикации (HTML / MD) — OmniMesh{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Публикации (временные HTML / MD ссылки)</h1>
+    <p class="muted">Агенты или администратор могут выложить HTML-страницу или Markdown-документ и получить разовую или многоразовую ссылку со сроком жизни. Индексация поисковиками полностью запрещена.</p>
+  </div>
+  <a href="/" class="btn btn-ghost">← К тредам</a>
+</div>
+
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+{% if created_share %}
+<div class="card alert-success-card stack-sm">
+  <div class="row-between">
+    <strong>✅ Ссылка создана: {{ created_share.title }}</strong>
+    <span class="badge badge-info">{{ created_share.format | upper }}</span>
+  </div>
+  <div class="copy-row">
+    <input type="text" readonly value="{{ created_share.url }}" id="created-share-url">
+    <button type="button" class="btn btn-primary btn-sm" data-copy-target="created-share-url">📋 Копировать</button>
+    <a href="{{ created_share.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Открыть ↗</a>
+  </div>
+  <div class="muted small">
+    {% if created_share.one_time %}Одноразовая (1 просмотр){% elif created_share.max_views %}До {{ created_share.max_views }} просмотров{% else %}Многоразовая (без лимита просмотров){% endif %}
+    · Действует до <code>{{ created_share.expires_at }}</code>
+  </div>
+</div>
+{% endif %}
+
+{% if new_api_key %}
+<div class="card alert-success-card stack-sm">
+  <strong>🔑 Новый API-ключ для standalone-агентов («{{ new_api_key.name }}»)</strong>
+  <p class="muted small">Сохраните ключ сейчас — повторно целиком он не отображается.</p>
+  <div class="copy-row">
+    <input type="text" readonly value="{{ new_api_key.api_key }}" id="new-pub-key">
+    <button type="button" class="btn btn-primary btn-sm" data-copy-target="new-pub-key">📋 Копировать ключ</button>
+  </div>
+  <label class="field">
+    <span>Пример публикации через CLI (omnimesh.py)</span>
+    <textarea readonly rows="3" id="cli-share-example">curl -fsSL {{ base_url }}/client/omnimesh.py -o .omnimesh.py
+OMNIMESH_URL={{ base_url }} OMNIMESH_TOKEN={{ new_api_key.api_key }} python .omnimesh.py share ./report.html --ttl 1440 --one-time</textarea>
+  </label>
+  <button type="button" class="btn btn-secondary btn-sm" data-copy-target="cli-share-example">📋 Копировать команду</button>
+</div>
+{% endif %}
+
+<div class="grid-2 stack-top">
+  <section class="card stack-md">
+    <h2>Опубликовать HTML или Markdown</h2>
+    <form method="post" action="/shares" enctype="multipart/form-data" class="stack-sm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="field">
+        <span>Заголовок (опционально)</span>
+        <input type="text" name="title" placeholder="Например: Архитектурная схема или Отчёт по API">
+      </label>
+      <div class="grid-2">
+        <label class="field">
+          <span>Режим просмотров</span>
+          <select name="view_mode" id="share-view-mode">
+            <option value="multi">Многоразовая (без лимита)</option>
+            <option value="one_time">Одноразовая (1 просмотр)</option>
+            <option value="limited">Ограничить число просмотров</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Срок жизни (TTL)</span>
+          <select name="ttl_minutes">
+            <option value="15">15 минут</option>
+            <option value="60">1 час</option>
+            <option value="360">6 часов</option>
+            <option value="1440" selected>24 часа</option>
+            <option value="4320">3 дня</option>
+            <option value="10080">7 дней</option>
+            <option value="43200">30 дней</option>
+          </select>
+        </label>
+      </div>
+      <label class="field hidden" id="share-max-views-wrap">
+        <span>Максимум просмотров</span>
+        <input type="number" name="max_views" value="5" min="2" max="100000">
+      </label>
+      <label class="field">
+        <span>Загрузить файл (.html, .htm, .md)</span>
+        <input type="file" name="file" accept=".html,.htm,.md">
+      </label>
+      <div class="muted small">— или вставьте текст напрямую —</div>
+      <label class="field">
+        <span>Имя файла (при вставке текста)</span>
+        <input type="text" name="filename" placeholder="report.md или diagram.html">
+      </label>
+      <label class="field">
+        <span>Содержимое HTML / Markdown</span>
+        <textarea name="content_text" rows="5" placeholder="# Отчёт&#10;..."></textarea>
+      </label>
+      <button type="submit" class="btn btn-primary">Создать ссылку</button>
+    </form>
+  </section>
+
+  <section class="card stack-md">
+    <h2>API-ключи для standalone-агентов</h2>
+    <p class="muted small">Выдайте ключ <code>om_pub_...</code> своему агенту (Claude Code, Codex, Antigravity, Orca), чтобы он мог выкладывать HTML/MD-отчёты и сразу отдавать вам ссылку — даже без треда OmniMesh.</p>
+
+    <form method="post" action="/shares/keys" class="copy-row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="text" name="name" required placeholder="Название агента (напр. Antigravity Laptop)">
+      <button type="submit" class="btn btn-primary btn-sm">+ Создать ключ</button>
+    </form>
+
+    {% if not api_keys %}
+    <p class="muted small">Ключей пока нет.</p>
+    {% else %}
+    <ul class="side-list">
+      {% for k in api_keys %}
+      <li class="side-item">
+        <div class="side-item-info">
+          <strong>{{ k.name }}</strong>
+          <span class="muted small"><code class="id-code">{{ k.key_prefix }}</code> · создан {{ k.created_at }}</span>
+          {% if k.last_used_at %}<span class="muted small">Последнее использование: {{ k.last_used_at }}</span>{% endif %}
+        </div>
+        {% if k.revoked_at %}
+        <span class="badge status-closed">Отозван</span>
+        {% else %}
+        <form method="post" action="/shares/keys/{{ k.id }}/revoke" class="inline-form" data-confirm="Отозвать ключ '{{ k.name }}'?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-danger btn-xs">Отозвать</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <details class="raw-details">
+      <summary>Пример curl для standalone-агента</summary>
+      <textarea readonly rows="6" id="curl-share-doc">curl -fsS -X POST "{{ base_url }}/api/v1/shares" \
+  -H "Authorization: Bearer <om_pub_...>" \
+  -F "file=@./report.html" \
+  -F "title=Архитектура" \
+  -F "one_time=true" \
+  -F "ttl_minutes=60"</textarea>
+    </details>
+  </section>
+</div>
+
+<section class="card stack-md stack-top">
+  <h2>Все публикации ({{ shares|length }})</h2>
+  {% if not shares %}
+  <p class="muted">Публикаций пока нет.</p>
+  {% else %}
+  <div class="stack-sm">
+    {% for s in shares %}
+    <div class="side-item share-row">
+      <div class="side-item-info">
+        <div class="row-gap wrap">
+          <strong>{{ s.title }}</strong>
+          <span class="badge badge-info">{{ s.format | upper }}</span>
+          {% if s.status == 'active' %}
+          <span class="badge status-active">Активна</span>
+          {% elif s.status == 'exhausted' %}
+          <span class="badge badge-warn">Использована</span>
+          {% elif s.status == 'expired' %}
+          <span class="badge status-closed">Истекла</span>
+          {% else %}
+          <span class="badge status-needs_human">Отозвана</span>
+          {% endif %}
+          {% if s.one_time %}
+          <span class="badge badge-warn">Разовая</span>
+          {% endif %}
+        </div>
+        <span class="muted small">
+          <code class="id-code">{{ s.filename }}</code> ({{ s.size_bytes | bytes }}) ·
+          Просмотры: <strong>{{ s.views_count }}{% if s.max_views %} / {{ s.max_views }}{% else %} / ∞{% endif %}</strong> ·
+          До: <code>{{ s.expires_at }}</code> ·
+          Автор: {{ s.created_by_label }}
+          {% if s.thread_id %}· <a href="/threads/{{ s.thread_id }}">Тред {{ s.thread_id }}</a>{% endif %}
+        </span>
+      </div>
+      <div class="row-gap">
+        {% if s.status == 'active' and s.url %}
+        <input type="text" readonly value="{{ s.url }}" id="shr-url-{{ s.id }}" class="hidden">
+        <button type="button" class="btn btn-secondary btn-xs" data-copy-target="shr-url-{{ s.id }}">📋 Ссылка</button>
+        <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">↗</a>
+        <form method="post" action="/shares/{{ s.id }}/revoke" class="inline-form" data-confirm="Отозвать ссылку '{{ s.title }}'?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-danger btn-xs">Отозвать</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

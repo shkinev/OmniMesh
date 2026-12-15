@@ -43,6 +43,10 @@ class Settings(BaseSettings):
         return self.data_path / "files"
 
     @property
+    def shares_dir(self) -> Path:
+        return self.data_path / "shares"
+
+    @property
     def max_file_size_bytes(self) -> int:
         return self.max_file_size_mb * 1024 * 1024
 

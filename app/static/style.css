@@ -512,3 +512,20 @@ input:focus, select:focus, textarea:focus {
   z-index: 100;
 }
 .toast.show { opacity: 1; transform: translateY(0); }
+
+.alert-warn {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+.alert-success-card {
+  margin-bottom: 16px;
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.08);
+}
+.stack-top { margin-top: 18px; }
+.share-row { flex-wrap: wrap; }
+.share-reader-wrap { max-width: 920px; }
+.share-reader-card { padding: 28px 32px; }
+.share-reader-head { padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.share-md-body { font-size: 15px; line-height: 1.65; }

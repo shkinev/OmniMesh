@@ -132,6 +132,45 @@ MIGRATIONS: list[tuple[int, str]] = [
         );
         """,
     ),
+    (
+        2,
+        """
+        CREATE TABLE IF NOT EXISTS shares (
+            id TEXT PRIMARY KEY,
+            token_hash TEXT NOT NULL UNIQUE,
+            token_enc TEXT NOT NULL,
+            thread_id TEXT NULL REFERENCES threads(id) ON DELETE SET NULL,
+            title TEXT NOT NULL,
+            filename TEXT NOT NULL,
+            format TEXT NOT NULL,
+            storage_path TEXT NOT NULL,
+            size_bytes INTEGER NOT NULL,
+            sha256 TEXT NOT NULL,
+            max_views INTEGER NULL,
+            views_count INTEGER NOT NULL DEFAULT 0,
+            expires_at TEXT NOT NULL,
+            revoked_at TEXT NULL,
+            created_by_type TEXT NOT NULL,
+            created_by_label TEXT NOT NULL,
+            last_viewed_at TEXT NULL,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_shares_expires ON shares(expires_at);
+        CREATE INDEX IF NOT EXISTS idx_shares_thread ON shares(thread_id);
+        CREATE INDEX IF NOT EXISTS idx_shares_created ON shares(created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS share_api_keys (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            key_hash TEXT NOT NULL UNIQUE,
+            key_prefix TEXT NOT NULL,
+            last_used_at TEXT NULL,
+            revoked_at TEXT NULL,
+            created_at TEXT NOT NULL
+        );
+        """,
+    ),
 ]
 
 
@@ -169,6 +208,7 @@ def init_db() -> None:
     settings = get_settings()
     settings.data_path.mkdir(parents=True, exist_ok=True)
     settings.files_dir.mkdir(parents=True, exist_ok=True)
+    settings.shares_dir.mkdir(parents=True, exist_ok=True)
 
     conn = _connect(settings.db_path)
     try:

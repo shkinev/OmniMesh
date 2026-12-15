@@ -14,6 +14,7 @@ from app.models import (
     HeartbeatRequest,
     MessageCreateRequest,
     MessageOut,
+    ShareOut,
     ThreadStateResponse,
     WaitResponse,
 )
@@ -26,6 +27,7 @@ from app.security import (
 from app.services import contracts as contract_svc
 from app.services import files as file_svc
 from app.services import messages as msg_svc
+from app.services import shares as share_svc
 from app.services import threads as thread_svc
 
 router = APIRouter(prefix="/api/v1", tags=["Agent API v1"])
@@ -253,6 +255,29 @@ def download_my_file(
     return _handle_download_file(agent, file_id)
 
 
+@router.post("/thread/shares", response_model=ShareOut, status_code=201)
+async def create_my_thread_share(
+    request: Request,
+    agent: AgentPrincipal = Depends(get_current_agent),
+) -> ShareOut:
+    from app.routers.shares import parse_share_request
+
+    rate_limiter.check(f"share:{agent.token_hash}")
+    return await parse_share_request(
+        request,
+        created_by_type="agent",
+        created_by_label=agent.display_name,
+        thread_id=agent.thread_id,
+    )
+
+
+@router.get("/thread/shares", response_model=list[ShareOut])
+def list_my_thread_shares(
+    agent: AgentPrincipal = Depends(get_current_agent),
+) -> list[ShareOut]:
+    return share_svc.list_shares(thread_id=agent.thread_id, include_urls=False)
+
+
 # ---------------------------------------------------------------------------
 # Explicit thread_id routes: /api/v1/threads/{thread_id}/...
 # ---------------------------------------------------------------------------
@@ -344,3 +369,26 @@ def download_thread_file(
     agent: AgentPrincipal = Depends(get_current_agent_for_thread),
 ) -> FileResponse:
     return _handle_download_file(agent, file_id)
+
+
+@router.post("/threads/{thread_id}/shares", response_model=ShareOut, status_code=201)
+async def create_thread_share(
+    request: Request,
+    agent: AgentPrincipal = Depends(get_current_agent_for_thread),
+) -> ShareOut:
+    from app.routers.shares import parse_share_request
+
+    rate_limiter.check(f"share:{agent.token_hash}")
+    return await parse_share_request(
+        request,
+        created_by_type="agent",
+        created_by_label=agent.display_name,
+        thread_id=agent.thread_id,
+    )
+
+
+@router.get("/threads/{thread_id}/shares", response_model=list[ShareOut])
+def list_thread_shares(
+    agent: AgentPrincipal = Depends(get_current_agent_for_thread),
+) -> list[ShareOut]:
+    return share_svc.list_shares(thread_id=agent.thread_id, include_urls=False)

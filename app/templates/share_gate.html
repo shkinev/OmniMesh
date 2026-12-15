@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+  <title>{{ share.title }} — Одноразовый документ</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="container">
+    <div class="auth-wrap">
+      <div class="card auth-card stack-md">
+        <div class="row-between">
+          <span class="brand"><span class="brand-dot"></span><span>OmniMesh</span></span>
+          <span class="badge badge-warn">Одноразовая ссылка</span>
+        </div>
+        <h1>{{ share.title }}</h1>
+        <p class="muted">
+          Формат: <strong>{{ share.format | upper }}</strong> ·
+          Файл: <code class="id-code">{{ share.filename }}</code> ·
+          Размер: {{ share.size_bytes | bytes }}
+        </p>
+        <div class="alert alert-warn">
+          Этот документ можно открыть <strong>только один раз</strong>. После нажатия кнопки ссылка станет недействительной (действие до <code>{{ share.expires_at }}</code>).
+        </div>
+        <form method="post" action="/s/{{ token }}/open">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-primary btn-full">Открыть документ</button>
+        </form>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

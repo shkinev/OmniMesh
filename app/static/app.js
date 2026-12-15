@@ -30,6 +30,27 @@
       return;
     }
 
+    // Download text content as file (used on share_md.html without extra HTTP request)
+    const dlBtn = ev.target.closest("[data-download-target]");
+    if (dlBtn) {
+      const targetId = dlBtn.getAttribute("data-download-target");
+      const filename = dlBtn.getAttribute("data-download-filename") || "document.md";
+      const target = document.getElementById(targetId);
+      if (target) {
+        const text = target.value !== undefined ? target.value : target.textContent;
+        const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      return;
+    }
+
     // Toggle prompts panel
     const toggleBtn = ev.target.closest('[data-action="toggle-prompts"]');
     if (toggleBtn) {
@@ -156,6 +177,17 @@
     }
     addParticipantRow(slug, displayName, roleBrief);
     showToast(`Добавлена сторона '${displayName}'`);
+  }
+
+  // Toggle max_views input on /shares page
+  const viewModeSel = document.getElementById("share-view-mode");
+  const maxViewsWrap = document.getElementById("share-max-views-wrap");
+  if (viewModeSel && maxViewsWrap) {
+    const syncViewMode = () => {
+      maxViewsWrap.classList.toggle("hidden", viewModeSel.value !== "limited");
+    };
+    viewModeSel.addEventListener("change", syncViewMode);
+    syncViewMode();
   }
 
   // Live SSE updates on thread room page

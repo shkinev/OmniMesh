@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from app.config import get_settings
 from app.db import get_db, utc_now
+from app.services.shares import purge_expired_shares
 from app.services.threads import _insert_system_message_in_tx
 
 logger = logging.getLogger("omnimesh.maintenance")
@@ -70,9 +71,19 @@ def run_maintenance_once() -> dict[str, int]:
                 conn.execute("DELETE FROM files WHERE id = ?", (r["id"],))
                 pruned_files += 1
 
-    if archived_threads or pruned_files:
-        logger.info("Maintenance: archived %d threads, pruned %d files", archived_threads, pruned_files)
-    return {"archived_threads": archived_threads, "pruned_files": pruned_files}
+    purged_shares = purge_expired_shares()
+    if archived_threads or pruned_files or purged_shares:
+        logger.info(
+            "Maintenance: archived %d threads, pruned %d files, purged %d expired shares",
+            archived_threads,
+            pruned_files,
+            purged_shares,
+        )
+    return {
+        "archived_threads": archived_threads,
+        "pruned_files": pruned_files,
+        "purged_shares": purged_shares,
+    }
 
 
 async def maintenance_loop(interval_seconds: int = 3600) -> None:

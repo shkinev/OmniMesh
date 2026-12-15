@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+  <title>{{ share.title }} — OmniMesh</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-group">
+        <span class="brand"><span class="brand-dot"></span><span>OmniMesh</span></span>
+        <span class="badge badge-info">Markdown</span>
+        {% if share.max_views == 1 %}
+        <span class="badge badge-warn">Одноразовый просмотр (ссылка использована)</span>
+        {% elif share.max_views %}
+        <span class="badge badge-muted">Просмотров: {{ share.views_count }} / {{ share.max_views }} (осталось {{ remaining_views }})</span>
+        {% else %}
+        <span class="badge badge-muted">Просмотров: {{ share.views_count }}</span>
+        {% endif %}
+      </div>
+      <div class="topbar-right">
+        <span class="muted small">Действует до {{ share.expires_at }}</span>
+        <button type="button" class="btn btn-secondary btn-sm" data-copy-target="share-md-raw">📋 Копировать</button>
+        <button type="button" class="btn btn-primary btn-sm" data-download-target="share-md-raw" data-download-filename="{{ share.filename }}">⬇ Скачать .md</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content share-reader-wrap">
+    <article class="card share-reader-card stack-md">
+      <div class="share-reader-head">
+        <h1>{{ share.title }}</h1>
+        <div class="muted small">
+          Файл: <code class="id-code">{{ share.filename }}</code> · Автор: {{ share.created_by_label }}
+        </div>
+      </div>
+      <div class="md-body share-md-body">{{ content_md | md | safe }}</div>
+    </article>
+    <textarea id="share-md-raw" class="hidden" readonly>{{ content_md }}</textarea>
+  </main>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

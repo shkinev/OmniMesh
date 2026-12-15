@@ -13,6 +13,7 @@ from app.security import AgentPrincipal, get_current_agent, rate_limiter
 from app.services import contracts as contract_svc
 from app.services import files as file_svc
 from app.services import messages as msg_svc
+from app.services import shares as share_svc
 from app.services import threads as thread_svc
 
 router = APIRouter(tags=["MCP"])
@@ -140,6 +141,23 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "mesh_publish_share",
+        "description": "Опубликовать HTML или Markdown файл и получить временную (разовую или многоразовую, noindex) ссылку для просмотра человеком.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "filename": {"type": "string", "minLength": 1, "maxLength": 120},
+                "content_text": {"type": "string", "minLength": 1},
+                "title": {"type": ["string", "null"], "maxLength": 200},
+                "one_time": {"type": "boolean", "default": False},
+                "max_views": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000},
+                "ttl_minutes": {"type": "integer", "minimum": 1, "maximum": 129600, "default": 1440},
+            },
+            "required": ["filename", "content_text"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -250,6 +268,22 @@ async def _execute_tool(agent: AgentPrincipal, name: str, args: dict[str, Any]) 
             author_label=agent.display_name,
             participant_id=agent.participant_id,
         )
+
+    if name == "mesh_publish_share":
+        rate_limiter.check(f"share:{agent.token_hash}")
+        content_text = str(args["content_text"])
+        out = share_svc.create_share(
+            filename=args["filename"],
+            raw_bytes=content_text.encode("utf-8"),
+            created_by_type="agent",
+            created_by_label=agent.display_name,
+            title=args.get("title"),
+            one_time=bool(args.get("one_time", False)),
+            max_views=int(args["max_views"]) if args.get("max_views") is not None else None,
+            ttl_minutes=int(args.get("ttl_minutes", 1440)),
+            thread_id=agent.thread_id,
+        )
+        return out.model_dump()
 
     raise HTTPException(status_code=404, detail=f"Неизвестный MCP-инструмент: {name}")
 

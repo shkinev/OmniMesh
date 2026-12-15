@@ -53,6 +53,7 @@ async def test_mcp_streamable_http_all_tools(client):
         "mesh_download_file",
         "mesh_get_contract",
         "mesh_put_contract",
+        "mesh_publish_share",
     }
 
     # mesh_get_state

@@ -29,6 +29,7 @@ from app.services import files as file_svc
 from app.services import messages as msg_svc
 from app.services import presets as preset_svc
 from app.services import prompts as prompt_svc
+from app.services import shares as share_svc
 from app.services import threads as thread_svc
 
 router = APIRouter(tags=["Web UI"])
@@ -159,6 +160,12 @@ def _build_room_context(
 
     # Assign accent color indices to participants by slug
     color_map = {p["slug"]: (idx % 5) for idx, p in enumerate(participants)}
+    thread_shares = share_svc.list_shares(
+        thread_id=thread_id,
+        include_urls=True,
+        base_url=_effective_base_url(request),
+        limit=20,
+    )
 
     return {
         "request": request,
@@ -174,6 +181,7 @@ def _build_room_context(
         "messages": messages,
         "contracts": details["contracts"],
         "files": details["files"],
+        "shares": thread_shares,
         "drafts": details["drafts"],
         "prompts_data": prompts_data,
         "show_prompts_default": show_prompts_default,

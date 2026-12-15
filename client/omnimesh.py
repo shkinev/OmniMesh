@@ -15,6 +15,7 @@ Usage:
   python .omnimesh.py contract-put api-contract.md --file ./api-contract.md --expected-version 1 --summary "Уточнил поля"
   python .omnimesh.py file-upload ./diagram.png
   python .omnimesh.py file-download fil_123 --out ./diagram.png
+  python .omnimesh.py share ./report.html --ttl 60 --one-time --title "Отчёт"
 """
 
 from __future__ import annotations
@@ -243,6 +244,13 @@ def _build_parser() -> argparse.ArgumentParser:
     p_fdown.add_argument("file_id", help="ID файла (fil_...)")
     p_fdown.add_argument("--out", required=True, help="Куда сохранить файл")
 
+    p_share = sub.add_parser("share", parents=[common], help="Опубликовать .html или .md и получить временную ссылку")
+    p_share.add_argument("path", help="Путь к локальному .html, .htm или .md файлу")
+    p_share.add_argument("--title", default=None, help="Заголовок документа")
+    p_share.add_argument("--one-time", action="store_true", help="Одноразовая ссылка (1 просмотр)")
+    p_share.add_argument("--max-views", type=int, default=None, help="Максимум просмотров (по умолчанию без лимита)")
+    p_share.add_argument("--ttl", type=int, default=1440, help="Срок жизни в минутах (по умолчанию 1440 = 24ч)")
+
     return parser
 
 
@@ -352,6 +360,33 @@ def main(argv: list[str] | None = None) -> int:
             out_path.write_bytes(raw)
             out_info = {"file_id": args.file_id, "saved_to": str(out_path), "size_bytes": len(raw)}
             _print_output(out_info, as_json)
+
+        elif args.command == "share":
+            fpath = Path(args.path)
+            if not fpath.is_file():
+                raise OmniMeshError(0, f"Файл не найден: {fpath}")
+            content_text = fpath.read_text(encoding="utf-8")
+            payload: dict[str, Any] = {
+                "filename": fpath.name,
+                "content_text": content_text,
+                "one_time": bool(args.one_time),
+                "ttl_minutes": int(args.ttl),
+            }
+            if args.title:
+                payload["title"] = args.title
+            if args.max_views is not None:
+                payload["max_views"] = int(args.max_views)
+            # Route automatically: om_pub_ -> standalone /api/v1/shares, om_agt_ -> thread /api/v1/thread/shares
+            endpoint = "/api/v1/shares" if token.startswith("om_pub_") else "/api/v1/thread/shares"
+            res = client.request_json("POST", endpoint, body=payload, timeout=60.0)
+            if as_json:
+                _print_output(res, True)
+            else:
+                mode_lbl = "одноразовая" if res.get("one_time") else (
+                    f"до {res['max_views']} просмотров" if res.get("max_views") else "многоразовая"
+                )
+                print(f"URL: {res.get('url')}")
+                print(f"Title: {res.get('title')} ({res.get('format')}) | {mode_lbl} | expires: {res.get('expires_at')}")
 
         return 0
 
